@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ReplyFlow</title>
+<style>
+:root{color-scheme:light dark;--b:#f2f7f5;--c:#fff;--t:#10211d;--a:#0b6b57}
+@media(prefers-color-scheme:dark){:root{--b:#0f1a17;--c:#182824;--t:#e8f3ef;--a:#2f9e83}}
+body{margin:0 auto;max-width:34rem;padding:1rem;font-family:system-ui,sans-serif;background:var(--b);color:var(--t)}
+textarea,input,select,button{font:inherit;box-sizing:border-box;width:100%;margin:.35rem 0;padding:.7rem;border-radius:.5rem;border:1px solid var(--a);background:var(--c);color:var(--t)}
+button{background:var(--a);color:#fff}
+li{background:var(--c);list-style:none;padding:.7rem;margin:.5rem 0;border-radius:.5rem;white-space:pre-wrap;overflow-wrap:anywhere}
+ul{padding:0}
+</style>
+</head>
+<body>
+<h1>ReplyFlow</h1>
+<p>Practice version: no AI yet. Data stays only on this device. Do not enter real customer details.</p>
+<textarea id="msg" rows="3" placeholder="Paste the customer's message here"></textarea>
+<select id="type">
+  <option value="Hello! The price is [add price]. Would you like to order?">Price</option>
+  <option value="Hello! Delivery takes [add number of days].">Delivery</option>
+  <option value="Hello! Sorry for the trouble. Please send your order number so we can check.">Complaint</option>
+  <option value="Hello! Thank you for your message. We will reply soon.">Other</option>
+</select>
+<textarea id="reply" rows="4" aria-label="Reply"></textarea>
+<label>Follow-up date (optional)<input id="date" type="date"></label>
+<button id="copy">Copy reply</button>
+<button id="save">Save inquiry</button>
+<p id="note" role="status"></p>
+<h2>Saved inquiries</h2>
+<ul id="list"></ul>
+<script>
+const $ = id => document.getElementById(id);
+let items = [];
+try { items = JSON.parse(localStorage.getItem('rf')) || []; } catch (e) {}
+function store() {
+  try { localStorage.setItem('rf', JSON.stringify(items)); return true; }
+  catch (e) { return false; }
+}
+function today() {
+  const d = new Date();
+  return new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+}
+function show() {
+  $('list').textContent = items.length ? '' : 'Nothing saved yet.';
+  items.forEach((x, i) => {
+    const li = document.createElement('li');
+    const late = x.date && x.date < today() ? ' (late!)' : '';
+    li.textContent = 'Customer: ' + x.msg + '\nReply: ' + x.reply +
+      (x.date ? '\nFollow-up: ' + x.date + late : '');
+    const del = document.createElement('button');
+    del.textContent = 'Delete';
+    del.onclick = () => { items.splice(i, 1); store(); show(); };
+    li.append(del);
+    $('list').append(li);
+  });
+}
+$('type').onchange = () => $('reply').value = $('type').value;
+$('type').onchange();
+$('copy').onclick = async () => {
+  if ($('reply').value.includes('[')) { $('note').textContent = 'Fill in the [ ] part first.'; return; }
+  try { await navigator.clipboard.writeText($('reply').value); $('note').textContent = 'Copied.'; }
+  catch (e) { $('reply').select(); $('note').textContent = 'Long-press the text to copy it.'; }
+};
+$('save').onclick = () => {
+  if (!$('msg').value.trim()) { $('note').textContent = 'Add the customer message first.'; return; }
+  items.unshift({ msg: $('msg').value, reply: $('reply').value, date: $('date').value });
+  $('note').textContent = store() ? 'Saved.' : 'This browser could not save it.';
+  $('msg').value = ''; $('date').value = '';
+  show();
+};
+show();
+</script>
+</body>
+</html>
